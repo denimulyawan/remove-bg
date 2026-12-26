@@ -34,7 +34,10 @@ export default function BackgroundRemover() {
     setStatus('processing');
 
     try {
-      const { removeBackground } = await import('@imgly/background-removal');
+      const { removeBackground } = await import(
+        /* webpackIgnore: true */
+        'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/dist/index.mjs'
+      );
 
       const blob = await removeBackground(file, {
         progress: (_key, current, total) => {
