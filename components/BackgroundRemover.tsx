@@ -4,6 +4,16 @@ import { useState, useRef, useCallback } from 'react';
 
 type Status = 'idle' | 'processing' | 'done' | 'error';
 
+type RemoveBackgroundFn = (
+  file: File | Blob | string,
+  config?: {
+    progress?: (key: string, current: number, total: number) => void;
+  }
+) => Promise<Blob>;
+
+const CDN_URL =
+  'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/dist/index.mjs';
+
 export default function BackgroundRemover() {
   const [original, setOriginal] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
@@ -34,13 +44,16 @@ export default function BackgroundRemover() {
     setStatus('processing');
 
     try {
-      const { removeBackground } = await import(
-        /* webpackIgnore: true */
-        'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/dist/index.mjs'
-      );
+      // Pakai Function constructor agar TypeScript tidak memeriksa URL CDN
+      const dynamicImport = new Function('url', 'return import(url)') as (
+        url: string
+      ) => Promise<{ removeBackground: RemoveBackgroundFn }>;
+
+      const mod = await dynamicImport(CDN_URL);
+      const removeBackground = mod.removeBackground;
 
       const blob = await removeBackground(file, {
-        progress: (_key, current, total) => {
+        progress: (_key: string, current: number, total: number) => {
           if (total > 0) {
             setProgress(Math.round((current / total) * 100));
           }
@@ -72,7 +85,6 @@ export default function BackgroundRemover() {
 
   return (
     <div className="w-full">
-      {/* Dropzone */}
       {status === 'idle' && (
         <div
           onDrop={onDrop}
@@ -118,7 +130,6 @@ export default function BackgroundRemover() {
         </div>
       )}
 
-      {/* Processing */}
       {status === 'processing' && (
         <div className="border border-zinc-200 dark:border-zinc-800 rounded-3xl p-10 md:p-16 text-center bg-white/60 dark:bg-zinc-900/60 backdrop-blur">
           <p className="text-zinc-700 dark:text-zinc-200 font-medium">
@@ -138,7 +149,6 @@ export default function BackgroundRemover() {
         </div>
       )}
 
-      {/* Error */}
       {status === 'error' && (
         <div className="border border-red-200 dark:border-red-900 rounded-3xl p-10 text-center bg-red-50 dark:bg-red-950/40">
           <p className="text-red-600 dark:text-red-400 font-medium">{error}</p>
@@ -151,7 +161,6 @@ export default function BackgroundRemover() {
         </div>
       )}
 
-      {/* Result */}
       {status === 'done' && original && result && (
         <div className="space-y-6">
           <div className="grid md:grid-cols-2 gap-5">
